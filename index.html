@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>城市定居深度适配测试</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans SC', sans-serif; background-color: #fcfcfc; color: #1e293b; }
+        .progress-fill { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+        .option-card { transition: all 0.2s; border: 1.5px solid #f1f5f9; }
+        .option-card:active { transform: scale(0.97); background-color: #f8fafc; border-color: #6366f1; }
+        .result-fade { animation: fadeInUp 0.8s ease-out forwards; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<div id="app" class="max-w-xl mx-auto w-full px-5 py-8 flex-1 flex flex-col">
+    <div id="quiz-header" class="mb-8">
+        <div class="flex justify-between items-end mb-3">
+            <span id="category" class="text-[11px] font-black text-indigo-500 bg-indigo-50 px-2.5 py-1 rounded-lg uppercase tracking-widest">Loading</span>
+            <span id="counter" class="text-xs font-mono text-slate-400 font-bold">01 / 25</span>
+        </div>
+        <div class="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+            <div id="p-bar" class="progress-fill h-full bg-indigo-500 w-0"></div>
+        </div>
+    </div>
+
+    <div id="quiz-container" class="flex-1 flex flex-col">
+        <h2 id="q-text" class="text-2xl font-black mb-10 leading-tight text-slate-800 tracking-tight"></h2>
+        <div id="options-grid" class="space-y-4"></div>
+    </div>
+
+    <div id="result-container" class="hidden result-fade">
+        <div class="bg-white rounded-[3rem] p-8 shadow-2xl shadow-indigo-100 border border-slate-50 text-center">
+            <div id="res-emoji" class="text-8xl mb-6 animate-bounce"></div>
+            <h1 id="res-persona" class="text-3xl font-black text-slate-900 mb-6 tracking-tighter"></h1>
+            
+            <div class="bg-indigo-50/50 p-6 rounded-3xl text-left mb-10">
+                <h4 class="font-bold text-indigo-900 text-sm mb-3 flex items-center">
+                    <span class="mr-2">📝</span> 深度人像素描
+                </h4>
+                <p id="res-desc" class="text-sm text-slate-600 leading-relaxed font-medium"></p>
+            </div>
+
+            <div class="text-left">
+                <h4 class="font-bold text-slate-800 text-sm mb-5 flex items-center">
+                    <span class="mr-2">🏙️</span> 适配城市建议
+                </h4>
+                <div id="res-cities" class="space-y-4"></div>
+            </div>
+
+            <button onclick="location.reload()" class="mt-12 w-full py-5 bg-slate-900 text-white rounded-[2rem] font-black text-lg shadow-lg active:scale-95 transition-transform">重新开启测试</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const quizData = [
+    { cat: "环境与情绪", q: "理想的清晨，你打开窗户最希望闻到什么味道？", opts: [
+        {t:"湿润的泥土与青草香", s:{outdoor:3, nomad:1}},
+        {t:"略带咸味的清冷海风", s:{nomad:3, zen:1}},
+        {t:"充满烟火气的早餐摊味道", s:{life_lover:3, walker:2}},
+        {t:"几乎没有任何味道的纯净冷空气", s:{haven:3, machine:1}}
+    ]},
+    { cat: "环境与情绪", q: "面对一周阴雨天气，你的情绪通常会：", opts: [
+        {t:"感到舒适宁静，工作效率提高", s:{architect:3, thinker:2}},
+        {t:"容易压抑emo，急需阳光", s:{nomad:3, gambler:1}},
+        {t:"无感，只要室内温度适宜", s:{machine:3, striver:1}},
+        {t:"兴奋于氛围感，喜欢撑伞漫步", s:{artist:3, walker:2}}
+    ]},
+    { cat: "环境与情绪", q: "步行时周围人流速度比你快，你的反应是：", opts: [
+        {t:"不自觉加快脚步，怕被抛下", s:{striver:3, gambler:2}},
+        {t:"觉得烦躁，想躲进安静小巷", s:{walker:3, artist:2}},
+        {t:"保持步调，完全不受干扰", s:{zen:3, haven:2}},
+        {t:"感到被推动的活力，喜欢效率感", s:{gambler:3, machine:2}}
+    ]},
+    { cat: "环境与情绪", q: "居住街区出现哪种噪音，会让你考虑搬家？", opts: [
+        {t:"凌晨2点的夜市喧哗", s:{architect:3, haven:2}},
+        {t:"清晨6点的广场舞音乐", s:{zen:3, thinker:2}},
+        {t:"持续的白昼施工噪音", s:{machine:3, artist:1}},
+        {t:"以上都能忍受，只要租金合适", s:{frugal:3, striver:2}}
+    ]},
+    { cat: "交通与链接", q: "高峰拥堵多花40分钟，你的心态是：", opts: [
+        {t:"极度焦虑愤怒，想换城市", s:{nomad:3, zen:2}},
+        {t:"疲惫但接受，利用时间听播客", s:{striver:3, thinker:2}},
+        {t:"麻木，认为这是大城市必修课", s:{machine:3, frugal:2}},
+        {t:"如果风景好/舒适，堵车也是独处", s:{artist:3, zen:2}}
+    ]},
+    { cat: "交通与链接", q: "去步行15-20分钟的地方，你的直接反应：", opts: [
+        {t:"走走就到，顺便锻炼", s:{walker:3, outdoor:2}},
+        {t:"扫共享单车，5分钟搞定", s:{machine:3, striver:2}},
+        {t:"必须打车/开车，走两步都累", s:{gambler:3, striver:1}},
+        {t:"看有没有公交坐两站", s:{haven:3, frugal:2}}
+    ]},
+    { cat: "交通与链接", q: "理想休息日的活动轨迹通常是：", opts: [
+        {t:"跨越半个城市打卡新展/餐厅", s:{artist:3, global:2}},
+        {t:"家门口2公里内解决一切", s:{walker:3, life_lover:2}},
+        {t:"开车去郊外拥抱自然", s:{outdoor:3, nomad:2}},
+        {t:"漫无目的坐公交看街景", s:{life_lover:3, artist:2}}
+    ]},
+    { cat: "交通与链接", q: "假设通勤45min，你倾向哪种体验？", opts: [
+        {t:"地铁极度拥挤，但准点率99%", s:{machine:3, striver:2}},
+        {t:"地铁有一定站立空间，但需等待，偶有延误", s:{zen:3, haven:2}},
+        {t:"自驾/打车，路况拥堵但车内私密，可听音乐/打电话", s:{thinker:3, gambler:2}},
+        {t:"骑行/电动，需出汗但自由", s:{outdoor:3, nomad:1}},
+        {t:"公交直达且有座，但时间波动大", s:{haven:3, frugal:2}}
+    ]},
+    { cat: "交通与链接", q: "对拥有“大型枢纽机场”的看法？", opts: [
+        {t:"刚需，经常出国出差拒绝转机", s:{striver:3, global:3}},
+        {t:"重要，一年用几次可接受转机", s:{architect:3, haven:1}},
+        {t:"不太在乎，看重城市内部便利", s:{life_lover:3, walker:2}},
+        {t:"更希望有发达高铁网，3小时可达多城", s:{haven:3, machine:2}}
+    ]},
+    { cat: "生活品质", q: "关于“最后500米”，哪种状态最符合你的日常？", opts: [
+        {t:"穿睡衣下楼5分钟买齐一切", s:{walker:3, life_lover:2}},
+        {t:"手机下单，半小时送达", s:{machine:3, striver:2}},
+        {t:"喜欢安静纯住宅，买菜走15分钟或骑车", s:{thinker:3, architect:2}},
+        {t:"下班路过超市顺手买齐即可", s:{striver:3, machine:2}}
+    ]},
+    { cat: "生活品质", q: "家附近只能保留以下一种场所，你最不想舍弃：", opts: [
+        {t:"菜市场/24小时便利店", s:{life_lover:3, walker:2}},
+        {t:"跑步/遛狗公园绿地", s:{outdoor:3, zen:2}},
+        {t:"连锁咖啡/书店/第三空间", s:{artist:3, thinker:2}},
+        {t:"药店/诊所/政务中心", s:{haven:3, architect:2}}
+    ]},
+    { cat: "生活品质", q: "去综合商区聚餐，你理想的距离：", opts: [
+        {t:"步行或骑行15分钟内", s:{walker:3, life_lover:2}},
+        {t:"地铁30分钟内，不换乘或仅换乘一次", s:{striver:3, machine:2}},
+        {t:"开车30分钟，只要停车位充足且免费", s:{gambler:3, architect:2}},
+        {t:"偶尔去，1小时路程也行", s:{thinker:3, artist:2}}
+    ]},
+    { cat: "生活品质", q: "工作间隙，最能让你“回血”的环境：", opts: [
+        {t:"高层办公室俯瞰灯火", s:{striver:3, gambler:2}},
+        {t:"下楼进口袋公园/街心绿地", s:{life_lover:3, walker:2}},
+        {t:"随时去大型湿地/森林公园徒步", s:{outdoor:3, nomad:2}},
+        {t:"家里养绿植即可，对公共绿化无要求", s:{zen:3, machine:2}}
+    ]},
+    { cat: "生活品质", q: "周末出门买咖啡，更喜欢的街道景观：", opts: [
+        {t:"老字号和修鞋摊，杂乱但有活力", s:{life_lover:3, artist:2}},
+        {t:"宽敞笔直，整齐绿化和现代化新城", s:{architect:3, machine:2}},
+        {t:"步行街设计，阳光长椅，无机动车", s:{artist:3, walker:2}},
+        {t:"商场内部连廊，冬暖夏凉不接触户外", s:{machine:3, frugal:2}}
+    ]},
+    { cat: "生活品质", q: "考虑未来5年的就医需求，你对医院的需求：", opts: [
+        {t:"5-10公里内必须有顶级资源", s:{haven:3, global:2}},
+        {t:"周边有地区医院解决小病", s:{architect:3, frugal:2}},
+        {t:"环境好空气好，相信环境养生", s:{nomad:3, outdoor:2}},
+        {t:"暂未考虑，看重赚钱机会", s:{gambler:3, striver:2}}
+    ]},
+    { cat: "生活品质", q: "衡量城市是否“无聊”，最看重的指标：", opts: [
+        {t:"顶级演出/演唱会/Livehouse", s:{artist:3, global:2}},
+        {t:"丰富体育场馆/健身氛围", s:{outdoor:3, energy:2}},
+        {t:"足够多的深夜食堂/酒馆/市井娱乐", s:{life_lover:3, gambler:2}},
+        {t:"只要网速快，哪里都一样", s:{nomad:3, machine:2}}
+    ]},
+    { cat: "生活成本", q: "关于居住支出与生活质量的信条：", opts: [
+        {t:"地段即生命，租金占收入40%以上", s:{striver:3, artist:2}},
+        {t:"空间即自由，通勤1小时也要住大房", s:{thinker:3, architect:2}},
+        {t:"财务安全第一，租金/房贷不超20%", s:{frugal:3, haven:2}},
+        {t:"资产驱动型，看重不动产增值潜力", s:{gambler:3, striver:2}}
+    ]},
+    { cat: "生活成本", q: "最符合你日常吃穿用度的描述是：", opts: [
+        {t:"精致抠门族：钱花在刀刃上，住贵房，但买菜用券外卖凑满减", s:{frugal:3, artist:2}},
+        {t:"品质悦己者：要精品超市/有机蔬菜,不在乎基础物价", s:{artist:3, global:2}},
+        {t:"市井生存者：喜欢批发市场/早市，享受低成本烟火气", s:{life_lover:3, frugal:2}},
+        {t:"无感消费者：对几块钱浮动没概念，在乎效率", s:{machine:3, striver:2}}
+    ]},
+    { cat: "生活成本", q: "每月发工资后，最心甘情愿花的巨款：", opts: [
+        {t:"精神消费：演出/展会/提升课", s:{artist:3, thinker:2}},
+        {t:"社交味蕾：小酒馆/网红店", s:{life_lover:3, gambler:1}},
+        {t:"户外运动：滑雪/登山/潜水", s:{outdoor:3, nomad:2}},
+        {t:"居家科技：硬件/高级家居", s:{machine:3, thinker:2}}
+    ]},
+    { cat: "生活成本", q: "一个城市最能打动你的“公共福利”是：", opts: [
+        {t:"人才/购房补贴", s:{gambler:3, striver:2}},
+        {t:"免费公园/公立图书馆，高质量公共空间", s:{zen:3, thinker:2}},
+        {t:"极低且便利的公共交通", s:{haven:3, frugal:2}},
+        {t:"灵活营商/创业环境，办证快税收优", s:{machine:3, global:2}}
+    ]},
+    { cat: "职业属性", q: "根据你的职业属性，大部队聚集在哪里？", opts: [
+        {t:"信息与数字尖端：互联网/AI/金融科技/半导体", s:{striver:3, machine:2}},
+        {t:"先进制造与实业：汽车/生物医药/智能硬件", s:{architect:3, machine:1}},
+        {t:"文化内容与生活方式：新媒体/影视/设计/餐饮/潮牌", s:{artist:3, nomad:2}},
+        {t:"公共服务与专业支撑：教育/医疗/财税/国企", s:{haven:3, zen:2}},
+        {t:"跨境与商贸物流：外贸/港口/跨境电商", s:{gambler:3, global:2}}
+    ]},
+    { cat: "职业发展", q: "跳槽时，最希望城市呈现的状态：", opts: [
+        {t:"高度集中：5公里内全是同行，换工作不用搬家", s:{striver:3, machine:2}},
+        {t:"百花齐放：行业分布平均，主业受挫可跨行业找职能岗", s:{global:3, life_lover:2}},
+        {t:"垂直深耕：几家巨头撑起全城生态，进去即稳固", s:{architect:3, machine:2}},
+        {t:"无所谓：技能不看物理距离，网络通畅即可", s:{nomad:3, machine:2}}
+    ]},
+    { cat: "职业发展", q: "面对到手的Offer，你本能选择：", opts: [
+        {t:"月薪2.5W/房租8K：为未来镀金", s:{striver:3, global:2}},
+        {t:"月薪1.2W/房租1.5K：住得体面能存钱", s:{life_lover:3, frugal:2}},
+        {t:"底薪适中，但分红潜力巨大", s:{gambler:3, nomad:2}},
+        {t:"薪资平平，但高福利隐性收入", s:{haven:3, zen:2}}
+    ]},
+    { cat: "职业发展", q: "一个城市能给你的“最好礼物”：", opts: [
+        {t:"顶级见识与圈子", s:{global:3, striver:2}},
+        {t:"完善再教育/方便进修", s:{thinker:3, architect:2}},
+        {t:"公平晋升机制", s:{gambler:3, machine:2}},
+        {t:"稳定退休预期", s:{haven:3, zen:2}}
+    ]},
+    { cat: "职业发展", q: "主业外，对副业的权衡是：", opts: [
+        {t:"主业定生死，行业门槛极高极累，没空搞副业", s:{striver:3, architect:2}},
+        {t:"副业即社交，自媒体/设计/咨询需文化活动提供素材", s:{artist:3, life_lover:2}},
+        {t:"副业即生存，行业起薪不高，需供应链/摆摊/零工赚外快", s:{gambler:3, frugal:2}},
+        {t:"被动收入导向，在意投资机会/房产增值/理财", s:{machine:3, haven:2}}
+    ]}
+];
+
+const personas = {
+    striver: { emoji: "🦁", name: "极致折叠奋斗者", desc: "你是纯粹的能量聚集体，信奉“地段即生命”。你愿意为了占据金字塔尖的资讯与圈子，忍受高强度的生活磨损。对你而言，城市不是用来享受的，而是用来跃迁的加速器。你追求效率与增长，宁可在核心区的灯火下彻夜工作，也不愿在边缘地带安逸平庸。", cities: [
+        {n:"北京", p:"98%", r:"全国资源顶极点，野心家的终极战场。"},
+        {n:"上海", p:"95%", r:"顶级的商业效率，为高强度奋斗提供对价。"},
+        {n:"深圳", p:"92%", r:"纯粹的竞争氛围，换工作不搬家的产业群。"},
+        {n:"新加坡", p:"88%", r:"全球化视野与极致精英主义的完美结合。"},
+        {n:"杭州", p:"85%", r:"数字经济高地，适合捕捉风口跃迁。"}
+    ]},
+    life_lover: { emoji: " Panda ", emoji: "🐼", name: "多巴胺生活家", desc: "你对生活的质感有极高的敏锐度。你追求的不是CBD的宏大叙事，而是下楼5分钟就能触达的烟火气和深夜酒馆的灯火。你信奉悦己主义，擅长将每一分收入转化为具体的官能愉悦，是城市温度的忠实拥护者。", cities: [
+        {n:"成都", p:"99%", r:"安逸与活力的完美平衡，慢生活美学之都。"},
+        {n:"长沙", p:"97%", r:"全天候的烟火气，极具性价比的感官消费。"},
+        {n:"广州", p:"94%", r:"一线城市中唯一能穿睡衣出门喝早茶的地方。"},
+        {n:"重庆", p:"90%", r:"火辣的市井活力，低门槛的快乐源泉。"},
+        {n:"曼谷", p:"88%", r:"低成本、高感知度的多巴胺生活天堂。"}
+    ]},
+    nomad: { emoji: "🦅", name: "地理自由游民", desc: "你已经实现了物理空间与生存技能的彻底解脱。你厌恶拥堵、排斥教条，追求降维打击式的生活：赚着一线的钱，在山海间虚度。只要网速达标、空气纯净，哪里都可以是你的办公室。", cities: [
+        {n:"大理", p:"98%", r:"国内数字游民圣地，自然与社区氛围极佳。"},
+        {n:"清迈", p:"96%", r:"全球游民中心，极低生活成本换取高自由度。"},
+        {n:"昆明", p:"92%", r:"四季如春的气候，温和的节奏与低压环境。"},
+        {n:"三亚", p:"90%", r:"热带度假资源，适合彻底逃离北方寒冷。"},
+        {n:"威海", p:"88%", r:"纯净冷空气与清冷海边，极致的视觉治愈。"}
+    ]},
+    artist: { emoji: "🦢", name: "斜杠美学策展人", desc: "你需要高密度的文化能量。你的精神电池需要通过Livehouse、画展和充满历史感的街道来充电。你无法忍受千篇一律的现代建筑，你需要的是那种充满褶皱、充满故事感、可以随时停下来观察的城市切片。", cities: [
+        {n:"上海", p:"97%", r:"安福路与武康路，国内审美的巅峰高地。"},
+        {n:"苏州", p:"94%", r:"在园林与美术馆之间，寻找跨越千年的灵感。"},
+        {n:"台北", p:"92%", r:"温婉的人文气息，密集的巷弄创意文化。"},
+        {n:"厦门", p:"90%", r:"海风里的慢节奏，天然带有文艺滤镜。"},
+        {n:"杭州", p:"88%", r:"山水入城，为创意提供源源不断的留白。"}
+    ]},
+    architect: { emoji: "🦉", name: "实业架构师", desc: "你偏好秩序、确定性与职住平衡。比起虚拟经济的泡沫，你更相信实业底座与新城的整齐规划。你希望生活在精密运行的城市机器中，拥有完善的公共资源。你追求的是有条不紊、体面且稳健的中产生活。", cities: [
+        {n:"苏州(园区)", p:"98%", r:"国内规划的巅峰，产城融合的高质量范本。"},
+        {n:"合肥", p:"95%", r:"科技新贵的摇篮，实业红利处于爆发期。"},
+        {n:"无锡", p:"92%", r:"实业底蕴深厚，生活尺度极为舒适稳妥。"},
+        {n:"宁波", p:"90%", r:"低调富庶，制造支撑起的极高安全感。"},
+        {n:"慕尼黑", p:"88%", r:"全球工业设计的灵魂，硬核与优雅并存。"}
+    ]},
+    haven: { emoji: "🐨", name: "体制避风港居民", desc: "你追求极致的安全感。一个拥有顶级公立资源（医保、教育、行政中心）的省会城市是你生活的压舱石。你不求造富神话，但求一生平顺、老有所依。你相信稳健才是长久的幸福，对公共福利有天然依赖。", cities: [
+        {n:"南京", p:"97%", r:"科教文卫资源极其均衡，气质厚重稳健。"},
+        {n:"西安", p:"95%", r:"北方的医疗教育高地，生活节奏极具幸福感。"},
+        {n:"武汉", p:"92%", r:"九省通衢，极强的公共服务覆盖能力。"},
+        {n:"济南", p:"90%", r:"低调的资源集中地，极佳的归属感。"},
+        {n:"成都", p:"88%", r:"医疗资源丰富，是偏好安稳者的理想退路。"}
+    ]},
+    machine: { emoji: "👾", name: "高效数字机器", desc: "你是数字化生存的先驱。只要物流达、网速快、外卖强，你可以待在家里地老天荒。你讨厌无效的人际沟通与损耗，追求生活的模块化与极致便利。你把城市看作一个巨大的服务器，你是其中最高效的代码。", cities: [
+        {n:"杭州", p:"98%", r:"互联网文明的总部，极致的在线社会效率。"},
+        {n:"深圳", p:"96%", r:"科技文明的前哨，一切生活皆可数字闭环。"},
+        {n:"上海", p:"94%", r:"极度成熟的O2O生态，满足一切精准需求。"},
+        {n:"东京", p:"90%", r:"极致的便利店文化与TOD社会，效率的终点。"},
+        {n:"苏州", p:"88%", r:"数字政务与便捷生活的现代化典范。"}
+    ]},
+    walker: { emoji: "🐈", name: "漫游步行主义者", desc: "你拒绝汽车文明，迷恋紧凑城市。你偏好“毛细血管”式的商业网络，喜欢睡衣状态下5分钟解决一切。你不追求宏大的CBD，你需要的是那种邻里相连、尺度宜人、转角就能遇到意外惊喜的小尺度街道感。", cities: [
+        {n:"上海(内环)", p:"98%", r:"国内唯一具备国际顶级步行密度的区域。"},
+        {n:"广州(越秀)", p:"95%", r:"老城区的肌理完整，生活就在步行的脚下。"},
+        {n:"香港", p:"94%", r:"极致垂直城市，步行效率与紧凑的全球标杆。"},
+        {n:"巴黎", p:"90%", r:"15分钟城市理念的发源地，散步的终极理想。"},
+        {n:"成都(老城)", p:"88%", r:"市井味与慢走步调的深度融合。"}
+    ]},
+    zen: { emoji: "🐢", name: "佛系陆龟", desc: "你拥有极强的心理稳态，是喧嚣中的隐者。周围人再快，你自岿然不动。你需要的是宽敞的街道、入城的山水和高度包容的文化。你不紧不慢地构建自己的节奏，追求一种与城市若即若离的松弛感。", cities: [
+        {n:"杭州", p:"97%", r:"湖水给了这座城市不卷的底气。"},
+        {n:"青岛", p:"95%", r:"红瓦绿树，漫悠悠的海边步调与松弛感。"},
+        {n:"京都", p:"92%", r:"禅意建筑与自然景观，让心境彻底平息。"},
+        {n:"厦门", p:"90%", r:"天然带有度假滤镜，不拼命只生活的首选。"},
+        {n:"南京", p:"88%", r:"温和的南北融合气质，极具容纳力的尺度。"}
+    ]},
+    outdoor: { emoji: "🧗", name: "户外特种兵", desc: "城市对你来说只是补给站。你的灵魂在山野、在湿地、在雪场。你对公共绿地的需求远大于商场，你希望下班后一小时内就能从钢筋水泥消失。你追求的是生态资源深度入城、随时可以出发远航的城市格局。", cities: [
+        {n:"昆明", p:"98%", r:"出门即大自然，全国户外爱好者的理想国。"},
+        {n:"贵阳", p:"96%", r:"千园之城，山在城中，城在林中。"},
+        {n:"丹佛", p:"94%", r:"落基山脉脚下，运动与城市的无缝集成。"},
+        {n:"深圳", p:"92%", r:"山海连城，在极高密度中保留了自然出口。"},
+        {n:"成都", p:"90%", r:"雪山下的公园城市，周边拥有顶级自然资源。"}
+    ]},
+    frugal: { emoji: "🦊", name: "精致平替大师", desc: "你是理性的计算者。你极度擅长利用数字平台的红利与折扣，拒绝为虚无的溢价买单。追求的是“花小钱办大事”的智商优越感。你在繁华中精准截取舒适，生活品质从不因账单而打折。", cities: [
+        {n:"广州", p:"98%", r:"一线城市的顶级资源，二线城市的生存物价。"},
+        {n:"沈阳", p:"95%", r:"极高的生活冗余度，低物价下的高尊严感。"},
+        {n:"柏林", p:"92%", r:"酷而不贵，年轻人负担得起的顶级文化首都。"},
+        {n:"天津", p:"90%", r:"守着顶级的教育资源，过着实惠的松弛日子。"},
+        {n:"北京", p:"88%", r:"供应链极长，只要会钻研就能买到平替一切。"}
+    ]},
+    gambler: { emoji: "🐺", name: "进击的风险博弈者", desc: "你对安稳感到窒息。你更看重城市的造富土壤、商贸流转的速度和“搞钱”的野性。你喜欢高激励、高波动，愿意在充满了不确定的丛林中博取人生的上限。你是城市活力的火药引擎。", cities: [
+        {n:"深圳", p:"98%", r:"全国最公平的博弈场，适合白手起家猎金。"},
+        {n:"义乌", p:"96%", r:"全球商贸枢纽，到处都是低门槛暴富的机会。"},
+        {n:"杭州", p:"92%", r:"流量经济的中心，适合捕捉每一个风口。"},
+        {n:"佛山", p:"90%", r:"草根实业的摇篮，民营经济生机勃勃。"},
+        {n:"迪拜", p:"88%", r:"资本的极致博弈，为野心准备的黄金之地。"}
+    ]}
+};
+
+let currentIdx = 0;
+let scores = {};
+
+function init() { render(); }
+
+function render() {
+    const d = quizData[currentIdx];
+    document.getElementById('category').innerText = d.cat;
+    document.getElementById('counter').innerText = `${String(currentIdx + 1).padStart(2, '0')} / 25`;
+    document.getElementById('p-bar').style.width = `${((currentIdx + 1) / 25) * 100}%`;
+    document.getElementById('q-text').innerText = d.q;
+    const grid = document.getElementById('options-grid');
+    grid.innerHTML = '';
+    d.opts.forEach(o => {
+        const b = document.createElement('div');
+        b.className = "option-card p-5 rounded-3xl bg-white text-slate-700 font-bold text-sm shadow-sm cursor-pointer active:bg-indigo-50 transition-all";
+        b.innerText = o.t;
+        b.onclick = () => {
+            for(let k in o.s) scores[k] = (scores[k]||0) + o.s[k];
+            if(currentIdx < 24){ currentIdx++; render(); } else { finalize(); }
+        };
+        grid.appendChild(b);
+    });
+}
+
+function finalize() {
+    document.getElementById('quiz-header').classList.add('hidden');
+    document.getElementById('quiz-container').classList.add('hidden');
+    const resDiv = document.getElementById('result-container');
+    resDiv.classList.remove('hidden');
+
+    const top = Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b);
+    const p = personas[top] || personas.striver;
+    document.getElementById('res-emoji').innerText = p.emoji;
+    document.getElementById('res-persona').innerText = p.name;
+    document.getElementById('res-desc').innerText = p.desc;
+    
+    const cityList = document.getElementById('res-cities');
+    p.cities.forEach((c, idx) => {
+        const div = document.createElement('div');
+        div.className = "bg-white p-5 rounded-[1.8rem] border border-slate-100 shadow-sm";
+        div.innerHTML = `
+            <div class="flex justify-between items-center mb-2">
+                <span class="font-black text-slate-800 text-base">${c.n}</span>
+                <span class="text-[10px] font-black text-indigo-600 bg-indigo-50 px-2 py-1 rounded-lg uppercase">${c.p} Match</span>
+            </div>
+            <p class="text-xs text-slate-500 leading-relaxed font-medium">${c.r}</p>
+        `;
+        cityList.appendChild(div);
+    });
+}
+init();
+</script>
+</body>
+</html>
